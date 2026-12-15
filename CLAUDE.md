@@ -4,14 +4,36 @@ These conventions apply to all code in this repository, whether written by a
 human or with an AI assistant. The goal is code that any programmer can read,
 understand, and debug on their own.
 
-## 0. Language and target
+## 0. Stack and target
 
-- The application is written in **Go**.
-- It must run well on **memory-limited, low-power devices**. Prefer a small
-  binary, low memory use, and fast startup over convenience.
+- **Go** for the application, **PostgreSQL** for data, **Docker Compose** for
+  development and deployment.
+- **Multi-tenant**: one deployment serves many schools. Schools are never
+  given separate installations.
+- **Pages are rendered on the server** with Go's `html/template`, plus htmx
+  for interactivity. There is no separate JavaScript front end.
+- Keep the app **small and light on memory**: small binary, low memory use,
+  fast startup. Users may be on cheap phones and slow connections, so pages
+  must stay light too.
 - Prefer the Go standard library. Add a third-party dependency only when it
   saves significant, hard-to-get-right work, and note why in the commit
-  message.
+  message. Current dependencies: `pgx` (PostgreSQL driver).
+
+## 0.1 Tenant isolation (row-level security)
+
+Every school's data must be invisible to every other school, enforced by the
+database itself, not only by application code.
+
+- Every tenant-owned table has a `school_id` column and a PostgreSQL
+  row-level security (RLS) policy restricting rows to the current school.
+- The app connects as a database role that does **not** own the tables and
+  is not a superuser, because owners and superusers bypass RLS. Tables also
+  use `FORCE ROW LEVEL SECURITY` as a second safeguard.
+- Each request that touches tenant data runs in a transaction that first sets
+  the current school (`SET LOCAL app.current_school_id = ...`). The storage
+  layer provides one helper for this; never set it by hand in a query.
+- Every tenant-owned table gets a test proving one school cannot read or
+  modify another school's rows.
 
 ## 1. Separation of concerns (core principle)
 
@@ -35,15 +57,23 @@ function has **one responsibility**.
   without a database.
 - If a function both computes something and reads or writes data, split it.
 
-### Suggested layout
+### Layout
 
 ```
-cmd/school/        main package: wiring only (load config, build deps, start server)
-internal/config/   configuration loading
-internal/domain/   business types, rules, and storage interfaces
-internal/storage/  implementations of the storage interfaces
-internal/http/     HTTP handlers, routing, request/response formatting
+cmd/school/         main package: wiring only (load config, build deps, start server)
+internal/config/    configuration loading from environment variables
+internal/logging/   structured logger setup
+internal/domain/    business types, rules, and storage interfaces
+internal/storage/   PostgreSQL implementations of the storage interfaces
+internal/web/       HTTP handlers, routing, middleware, page rendering
 ```
+
+The HTTP package is named `web`, not `http`, to avoid clashing with the
+standard library's `net/http`.
+
+An interface is declared in the package that **uses** it, not the one that
+implements it (e.g. `web.HealthChecker` is satisfied by `storage.DB`). This
+is the Go convention and keeps packages from depending on each other.
 
 Code under `internal/` cannot be imported by other modules, which keeps the
 boundaries enforced by the compiler.
@@ -86,10 +116,10 @@ boundaries enforced by the compiler.
 Before committing, the code must pass:
 
 ```
-gofmt -l .        # must print nothing
-go vet ./...
-go test ./...
+make check        # gofmt check, go vet, go test (runs Go inside Docker)
 ```
+
+Run `make help` for every developer command.
 
 ## 5. Version control
 

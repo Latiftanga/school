@@ -33,3 +33,6 @@ go.work.sum
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Go caches used by the Docker-based Makefile targets
+/.cache/

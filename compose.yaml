@@ -1,0 +1,42 @@
+# Local development stack: the app plus PostgreSQL.
+#
+#   make up      start (rebuilds the app image)
+#   make logs    follow logs
+#   make down    stop (data is kept in the "pgdata" volume)
+#
+# Settings come from .env (copy .env.example to .env first).
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    ports:
+      # Exposed on localhost only, so you can inspect data with psql or a GUI.
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      # The app waits for this to pass before starting.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  app:
+    build: .
+    environment:
+      HTTP_ADDR: ":8080"
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+      DATABASE_MAX_CONNS: ${DATABASE_MAX_CONNS}
+      LOG_LEVEL: ${LOG_LEVEL}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
