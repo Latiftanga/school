@@ -20,6 +20,7 @@ cp .env.example .env          # then change the passwords if you like
 make up                       # start PostgreSQL, apply migrations, start the app
 curl localhost:8080/healthz   # prints "ok" when the app and database are up
 make create-school CODE=stmarys NAME="St. Mary's SHS"
+# then open http://localhost:8080 and enter the school code "stmarys"
 make logs                     # follow logs
 make down                     # stop (database data is kept)
 ```
@@ -55,6 +56,18 @@ internal/storage/migrations/   numbered SQL schema changes (goose)
 internal/web/                  HTTP handlers and pages
 deploy/postgres/initdb.sh      creates database roles on first start
 ```
+
+## Pages
+
+| URL                     | What it shows                                        |
+|-------------------------|------------------------------------------------------|
+| `/`                     | Enter a school code (temporary, until login exists)  |
+| `/s/{code}/students`    | The school's students and the registration form      |
+| `/healthz`              | `ok` when the app and database are up                |
+
+Every school page lives under `/s/{code}/`. Pages are rendered on the
+server with Go's `html/template`; htmx (vendored in
+`internal/web/static/`) submits forms without reloading the page.
 
 ## How tenant isolation works
 

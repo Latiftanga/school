@@ -265,6 +265,27 @@ func TestSchoolSeesOnlyItsOwnSchoolRow(t *testing.T) {
 	}
 }
 
+func TestSchoolIDByCode(t *testing.T) {
+	env := setup(t)
+	ctx := context.Background()
+	alpha := mustCreateSchool(t, env, "alpha")
+
+	// The app role can resolve a code before any school is set...
+	id, err := env.app.SchoolIDByCode(ctx, " Alpha ")
+	if err != nil || id != alpha.ID {
+		t.Fatalf("SchoolIDByCode(alpha) = %s, %v; want %s", id, err, alpha.ID)
+	}
+	// ...gets ErrSchoolNotFound for an unknown code...
+	if _, err := env.app.SchoolIDByCode(ctx, "missing"); !errors.Is(err, domain.ErrSchoolNotFound) {
+		t.Errorf("SchoolIDByCode(missing) error = %v, want ErrSchoolNotFound", err)
+	}
+	// ...and the lookup does not open up the schools table itself.
+	var visible int
+	if err := env.app.pool.QueryRow(ctx, `SELECT count(*) FROM schools`).Scan(&visible); err != nil || visible != 0 {
+		t.Errorf("after lookup, app sees %d schools without a current school (err %v), want 0", visible, err)
+	}
+}
+
 func TestAppCannotCreateSchools(t *testing.T) {
 	env := setup(t)
 

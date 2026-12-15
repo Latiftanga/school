@@ -51,6 +51,22 @@ func (db *DB) GetSchool(ctx context.Context, schoolID uuid.UUID) (domain.School,
 	return school, nil
 }
 
+// SchoolIDByCode returns the ID of the school with the given code, or
+// domain.ErrSchoolNotFound. It uses the school_id_by_code database function
+// (migration 00003), the only lookup the app role may make before a current
+// school is set.
+func (db *DB) SchoolIDByCode(ctx context.Context, code string) (uuid.UUID, error) {
+	// NullUUID because the function returns NULL when no school matches.
+	var id uuid.NullUUID
+	if err := db.pool.QueryRow(ctx, `SELECT school_id_by_code($1)`, code).Scan(&id); err != nil {
+		return uuid.Nil, fmt.Errorf("looking up school code %q: %w", code, err)
+	}
+	if !id.Valid {
+		return uuid.Nil, domain.ErrSchoolNotFound
+	}
+	return id.UUID, nil
+}
+
 // CreateSchool inserts a new school using the admin connection, which is
 // allowed to create rows for any school. ID, timestamps, and defaults are
 // set by the database and returned.

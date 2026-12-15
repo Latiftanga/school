@@ -3,25 +3,28 @@ package domain
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-// SchoolService holds the school-related use cases.
-type SchoolService struct {
+// OnboardingService registers new schools. It is an administrator use case,
+// used by the create-school command, never by the web app.
+type OnboardingService struct {
 	registry SchoolRegistry
 }
 
-// NewSchoolService returns a SchoolService that stores schools in registry.
-func NewSchoolService(registry SchoolRegistry) *SchoolService {
-	return &SchoolService{registry: registry}
+// NewOnboardingService returns an OnboardingService that stores schools in
+// registry.
+func NewOnboardingService(registry SchoolRegistry) *OnboardingService {
+	return &OnboardingService{registry: registry}
 }
 
 // Onboard registers a new school. It normalizes and validates the input,
 // defaults the status to active, and stores it. It returns a
 // *ValidationError for invalid input, or a duplicate error from the registry.
-func (svc *SchoolService) Onboard(ctx context.Context, school School) (School, error) {
+func (svc *OnboardingService) Onboard(ctx context.Context, school School) (School, error) {
 	school = school.Normalized()
 	if school.Status == "" {
 		school.Status = SchoolActive
@@ -35,6 +38,32 @@ func (svc *SchoolService) Onboard(ctx context.Context, school School) (School, e
 		return School{}, fmt.Errorf("onboarding school %q: %w", school.Code, err)
 	}
 	return created, nil
+}
+
+// SchoolService holds the school use cases available to the web app.
+type SchoolService struct {
+	repo SchoolRepository
+}
+
+// NewSchoolService returns a SchoolService backed by repo.
+func NewSchoolService(repo SchoolRepository) *SchoolService {
+	return &SchoolService{repo: repo}
+}
+
+// ByCode returns the school with the given code (case and surrounding
+// spaces ignored), or an error wrapping ErrSchoolNotFound.
+func (svc *SchoolService) ByCode(ctx context.Context, code string) (School, error) {
+	code = strings.ToLower(strings.TrimSpace(code))
+
+	id, err := svc.repo.SchoolIDByCode(ctx, code)
+	if err != nil {
+		return School{}, fmt.Errorf("finding school %q: %w", code, err)
+	}
+	school, err := svc.repo.GetSchool(ctx, id)
+	if err != nil {
+		return School{}, fmt.Errorf("loading school %q: %w", code, err)
+	}
+	return school, nil
 }
 
 // StudentService holds the student-related use cases. Handlers call these

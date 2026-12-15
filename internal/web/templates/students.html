@@ -1,0 +1,95 @@
+{{/*
+  students.html: a school's student list and registration form.
+  Data: web.studentsPage.
+
+  The "students" block (form + list) is also sent on its own in reply to
+  htmx form submissions, replacing the element with id="students".
+*/}}
+{{define "title"}}Students · {{.School.Name}}{{end}}
+
+{{define "content"}}
+<section class="school-header">
+  {{if .School.LogoURL}}<img src="{{.School.LogoURL}}" alt="" class="logo">{{end}}
+  <div>
+    <h1>{{.School.Name}}</h1>
+    {{if .School.Motto}}<p class="motto">“{{.School.Motto}}”</p>{{end}}
+  </div>
+</section>
+
+{{template "students" .}}
+{{end}}
+
+{{define "students"}}
+<div id="students" class="students-layout">
+  <section class="card">
+    <h2>Register a student</h2>
+    <form method="post" action="/s/{{.School.Code}}/students"
+          hx-post="/s/{{.School.Code}}/students" hx-target="#students" hx-swap="outerHTML"
+          class="grid-form" novalidate>
+      {{template "field" (fieldArgs "admission_number" "Admission number *" "text" .Form.AdmissionNumber .Form.Errors)}}
+      {{template "field" (fieldArgs "first_name" "First name *" "text" .Form.FirstName .Form.Errors)}}
+      {{template "field" (fieldArgs "middle_name" "Middle name" "text" .Form.MiddleName .Form.Errors)}}
+      {{template "field" (fieldArgs "last_name" "Last name *" "text" .Form.LastName .Form.Errors)}}
+      {{template "field" (fieldArgs "date_of_birth" "Date of birth *" "date" .Form.DateOfBirth .Form.Errors)}}
+
+      <label>Gender *
+        <select name="gender" {{if index .Form.Errors "gender"}}aria-invalid="true"{{end}}>
+          <option value="">Choose…</option>
+          <option value="female" {{if eq .Form.Gender "female"}}selected{{end}}>Female</option>
+          <option value="male" {{if eq .Form.Gender "male"}}selected{{end}}>Male</option>
+        </select>
+        {{with index .Form.Errors "gender"}}<span class="error">Gender {{.}}</span>{{end}}
+      </label>
+
+      {{template "field" (fieldArgs "admission_date" "Admission date (default today)" "date" .Form.AdmissionDate .Form.Errors)}}
+      {{template "field" (fieldArgs "nhis_no" "NHIS number" "text" .Form.NHISNo .Form.Errors)}}
+      {{template "field" (fieldArgs "national_id" "Ghana Card number" "text" .Form.NationalID .Form.Errors)}}
+
+      <div class="form-actions">
+        <button type="submit">Register student</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Students <span class="count">{{len .Students}}</span></h2>
+    {{with .Notice}}<p class="notice">{{.}}</p>{{end}}
+    {{if .Students}}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Adm. no.</th><th>Name</th><th>Gender</th><th>Date of birth</th>
+            <th>Admitted</th><th>Status</th><th>NHIS</th><th>Ghana Card</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Students}}
+          <tr>
+            <td>{{.AdmissionNumber}}</td>
+            <td>{{.LastName}}, {{.FirstName}} {{.MiddleName}}</td>
+            <td>{{.Gender}}</td>
+            <td>{{date .DateOfBirth}}</td>
+            <td>{{date .AdmissionDate}}</td>
+            <td><span class="badge {{.Status}}">{{.Status}}</span></td>
+            <td>{{.NHISNo}}</td>
+            <td>{{.NationalID}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="muted">No students yet. Register the first one with the form.</p>
+    {{end}}
+  </section>
+</div>
+{{end}}
+
+{{/* field renders one labelled input with its error message. Data: web.fieldData. */}}
+{{define "field"}}
+<label>{{.Label}}
+  <input name="{{.Name}}" type="{{.Type}}" value="{{.Value}}" {{if .Error}}aria-invalid="true"{{end}}>
+  {{with .Error}}<span class="error">{{.}}</span>{{end}}
+</label>
+{{end}}

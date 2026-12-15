@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Latiftanga/school/internal/config"
+	"github.com/Latiftanga/school/internal/domain"
 	"github.com/Latiftanga/school/internal/logging"
 	"github.com/Latiftanga/school/internal/storage"
 	"github.com/Latiftanga/school/internal/web"
@@ -44,9 +45,20 @@ func runServe() error {
 	defer db.Close()
 	logger.Info("connected to database")
 
+	// Build the layers: storage (db) -> domain services -> web handlers.
+	handler, err := web.NewHandler(web.Dependencies{
+		Logger:   logger,
+		Database: db,
+		Schools:  domain.NewSchoolService(db),
+		Students: domain.NewStudentService(db, time.Now),
+	})
+	if err != nil {
+		return err
+	}
+
 	server := &http.Server{
 		Addr:    cfg.HTTPAddr,
-		Handler: web.NewHandler(web.Dependencies{Logger: logger, Database: db}),
+		Handler: handler,
 		// Timeouts protect the server from slow or stuck clients holding
 		// connections (and memory) open indefinitely.
 		ReadHeaderTimeout: 5 * time.Second,

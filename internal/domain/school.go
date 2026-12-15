@@ -88,6 +88,10 @@ func isHTTPSURL(raw string) bool {
 // SchoolRepository is the storage the app needs for the current school.
 // Implementations must only return the school identified by schoolID.
 type SchoolRepository interface {
+	// SchoolIDByCode returns the ID of the school with the given code (as
+	// used in URLs), or ErrSchoolNotFound. It reveals nothing else.
+	SchoolIDByCode(ctx context.Context, code string) (uuid.UUID, error)
+
 	// GetSchool returns the school, or ErrSchoolNotFound.
 	GetSchool(ctx context.Context, schoolID uuid.UUID) (School, error)
 }

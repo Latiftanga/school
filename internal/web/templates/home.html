@@ -1,0 +1,15 @@
+{{/* home.html: start page. Temporary until login exists. Data: none. */}}
+{{define "title"}}Welcome{{end}}
+
+{{define "content"}}
+<section class="card narrow">
+  <h1>Open your school</h1>
+  <p class="muted">Enter your school code to see its students.</p>
+  <form action="/go" method="get" class="stack">
+    <label>School code
+      <input name="code" required autofocus placeholder="e.g. stmarys" autocomplete="off">
+    </label>
+    <button type="submit">Continue</button>
+  </form>
+</section>
+{{end}}

@@ -51,7 +51,7 @@ func runCreateSchool(args []string) error {
 	}
 	defer admin.Close()
 
-	created, err := domain.NewSchoolService(admin).Onboard(ctx, school)
+	created, err := domain.NewOnboardingService(admin).Onboard(ctx, school)
 	if err != nil {
 		return err
 	}

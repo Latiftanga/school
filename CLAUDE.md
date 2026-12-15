@@ -143,3 +143,15 @@ Run `make help` for every developer command.
 - Do **not** add AI co-author trailers (e.g. `Co-Authored-By: Claude ...`) to
   commit messages, or "Generated with ..." lines to pull request descriptions.
 - Write commit messages that explain what changed and why.
+
+## Glossary
+
+- **Admin connection** (`storage.Admin`, `ADMIN_DATABASE_URL`): the platform
+  operator's database access, used only by command-line tools (migrations,
+  onboarding schools). Bypasses row-level security. Not a user account.
+- **School admin**: a staff member of one school whose role grants
+  management rights. A normal app user, always subject to row-level security.
+- **School code**: a school's short unique handle (e.g. `stmarys`), used in
+  URLs (`/s/{code}/...`). Lowercase letters, digits, and hyphens.
+- **Tenant**: one school. "Tenant-owned table" means a table whose rows each
+  belong to one school via `school_id`.

@@ -30,10 +30,13 @@ func TestHealthz(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			handler := NewHandler(Dependencies{
+			handler, err := NewHandler(Dependencies{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)), // keep test output quiet
 				Database: fakeDatabase{err: tc.pingErr},
 			})
+			if err != nil {
+				t.Fatalf("NewHandler: %v", err)
+			}
 
 			req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 			rec := httptest.NewRecorder()

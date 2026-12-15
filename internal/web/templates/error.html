@@ -1,0 +1,10 @@
+{{/* error.html: friendly error page. Data: web.errorPage. */}}
+{{define "title"}}{{.Title}}{{end}}
+
+{{define "content"}}
+<section class="card narrow">
+  <h1>{{.Title}}</h1>
+  <p>{{.Message}}</p>
+  <p><a href="/">Back to start</a></p>
+</section>
+{{end}}
