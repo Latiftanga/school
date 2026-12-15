@@ -92,6 +92,21 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+func TestLoadAdmin(t *testing.T) {
+	cfg, err := LoadAdmin(fakeEnv(map[string]string{"ADMIN_DATABASE_URL": "postgres://admin", "LOG_LEVEL": "warn"}))
+	if err != nil {
+		t.Fatalf("LoadAdmin() unexpected error: %v", err)
+	}
+	want := AdminConfig{AdminDatabaseURL: "postgres://admin", LogLevel: slog.LevelWarn}
+	if cfg != want {
+		t.Errorf("LoadAdmin() = %+v, want %+v", cfg, want)
+	}
+
+	if _, err := LoadAdmin(fakeEnv(nil)); err == nil || !strings.Contains(err.Error(), "ADMIN_DATABASE_URL") {
+		t.Errorf("LoadAdmin() with no URL: error = %v, want one mentioning ADMIN_DATABASE_URL", err)
+	}
+}
+
 func TestLoadReportsAllProblemsAtOnce(t *testing.T) {
 	_, err := Load(fakeEnv(map[string]string{"LOG_LEVEL": "loud"}))
 	if err == nil {

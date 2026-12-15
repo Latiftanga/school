@@ -1,10 +1,14 @@
-# Local development stack: the app plus PostgreSQL.
+# Local development stack: PostgreSQL, a one-off migration step, and the app.
 #
-#   make up      start (rebuilds the app image)
+#   make up      start everything (migrations run automatically first)
 #   make logs    follow logs
 #   make down    stop (data is kept in the "pgdata" volume)
 #
 # Settings come from .env (copy .env.example to .env first).
+#
+# Two database roles are used on purpose:
+#   POSTGRES_USER (admin)  runs migrations and onboarding; bypasses RLS
+#   school_app             used by the web app; always subject to RLS
 
 services:
   db:
@@ -13,30 +17,42 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}   # read by initdb.sh
     volumes:
       - pgdata:/var/lib/postgresql
+      - ./deploy/postgres/initdb.sh:/docker-entrypoint-initdb.d/initdb.sh:ro
     ports:
       # Exposed on localhost only, so you can inspect data with psql or a GUI.
       - "127.0.0.1:5432:5432"
     healthcheck:
-      # The app waits for this to pass before starting.
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 2s
       timeout: 3s
       retries: 15
 
+  # Applies pending migrations, then exits. The app waits for it to succeed.
+  migrate:
+    build: .
+    command: ["migrate", "up"]
+    environment:
+      ADMIN_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+      LOG_LEVEL: ${LOG_LEVEL}
+    depends_on:
+      db:
+        condition: service_healthy
+
   app:
     build: .
     environment:
       HTTP_ADDR: ":8080"
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+      DATABASE_URL: postgres://school_app:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
       DATABASE_MAX_CONNS: ${DATABASE_MAX_CONNS}
       LOG_LEVEL: ${LOG_LEVEL}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:

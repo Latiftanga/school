@@ -19,8 +19,9 @@ type Config struct {
 	// HTTPAddr is the address the web server listens on, e.g. ":8080".
 	HTTPAddr string
 
-	// DatabaseURL is the PostgreSQL connection string,
-	// e.g. "postgres://user:pass@db:5432/school?sslmode=disable".
+	// DatabaseURL is the PostgreSQL connection string for the school_app
+	// role, e.g. "postgres://school_app:pass@db:5432/school?sslmode=disable".
+	// It must not be the admin role, or row-level security is bypassed.
 	DatabaseURL string
 
 	// DatabaseMaxConns caps open database connections. Each connection costs
@@ -100,6 +101,44 @@ func Load(getenv func(string) string) (Config, error) {
 
 	if len(problems) > 0 {
 		return Config{}, fmt.Errorf("invalid configuration: %w", errors.Join(problems...))
+	}
+	return cfg, nil
+}
+
+// AdminConfig holds the settings for administrator commands (migrations,
+// onboarding schools). These use a separate, more powerful database role than
+// the web server, so they have their own configuration.
+type AdminConfig struct {
+	// AdminDatabaseURL connects as the admin role, which owns the tables and
+	// bypasses row-level security. Never give this URL to the web server.
+	AdminDatabaseURL string
+
+	// LogLevel controls which log messages are written.
+	LogLevel slog.Level
+}
+
+// LoadAdmin builds an AdminConfig from environment variables.
+//
+// Variables read:
+//
+//	ADMIN_DATABASE_URL   required
+//	LOG_LEVEL            optional, one of debug|info|warn|error, default info
+func LoadAdmin(getenv func(string) string) (AdminConfig, error) {
+	cfg := AdminConfig{AdminDatabaseURL: getenv("ADMIN_DATABASE_URL")}
+
+	var problems []error
+	if cfg.AdminDatabaseURL == "" {
+		problems = append(problems, errors.New("ADMIN_DATABASE_URL is required"))
+	}
+
+	level, err := parseLogLevel(valueOr(getenv("LOG_LEVEL"), defaultLogLevel))
+	if err != nil {
+		problems = append(problems, err)
+	}
+	cfg.LogLevel = level
+
+	if len(problems) > 0 {
+		return AdminConfig{}, fmt.Errorf("invalid configuration: %w", errors.Join(problems...))
 	}
 	return cfg, nil
 }

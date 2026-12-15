@@ -17,7 +17,8 @@ understand, and debug on their own.
   must stay light too.
 - Prefer the Go standard library. Add a third-party dependency only when it
   saves significant, hard-to-get-right work, and note why in the commit
-  message. Current dependencies: `pgx` (PostgreSQL driver).
+  message. Current dependencies: `pgx` (PostgreSQL driver), `goose`
+  (migrations), `google/uuid` (UUID type).
 
 ## 0.1 Tenant isolation (row-level security)
 
@@ -30,8 +31,13 @@ database itself, not only by application code.
   is not a superuser, because owners and superusers bypass RLS. Tables also
   use `FORCE ROW LEVEL SECURITY` as a second safeguard.
 - Each request that touches tenant data runs in a transaction that first sets
-  the current school (`SET LOCAL app.current_school_id = ...`). The storage
-  layer provides one helper for this; never set it by hand in a query.
+  the current school. The storage helper `inSchool` (internal/storage/
+  postgres.go) does this; never set it by hand in a query.
+- Admin work (migrations, onboarding schools) uses a separate connection
+  (`storage.Admin`, `ADMIN_DATABASE_URL`). The web app must never be given
+  the admin connection.
+- When adding a unique constraint, also map its name to a domain error in
+  `internal/storage/errors.go`.
 - Every tenant-owned table gets a test proving one school cannot read or
   modify another school's rows.
 
@@ -50,8 +56,9 @@ function has **one responsibility**.
     presentation.
   - **Interface / presentation**: HTTP handlers, CLI, or UI. Takes requests,
     hands them to the domain layer, formats the response. No business logic.
-- Dependencies flow inward: interface → domain → storage. The domain layer
-  must never import the interface layer.
+- Dependencies point **toward the domain**: `web` and `storage` both import
+  `domain`; `domain` imports neither. `cmd/school` is the only place that
+  knows about all layers and connects them.
 - The domain layer depends on **interfaces** (defined in the domain package)
   for storage, not on concrete database code. This keeps logic testable
   without a database.
@@ -116,10 +123,20 @@ boundaries enforced by the compiler.
 Before committing, the code must pass:
 
 ```
-make check        # gofmt check, go vet, go test (runs Go inside Docker)
+make check        # gofmt check, go vet, all tests incl. database isolation tests
 ```
 
 Run `make help` for every developer command.
+
+### Database changes
+
+- Schema changes are goose migrations in `internal/storage/migrations/`,
+  numbered in order. Never edit a migration that has been applied anywhere;
+  add a new one.
+- Every new tenant-owned table needs: a `school_id` column, `ENABLE` and
+  `FORCE ROW LEVEL SECURITY`, a `school_isolation` policy using
+  `current_school_id()`, minimal grants to `school_app`, and isolation tests
+  in `internal/storage/isolation_test.go`.
 
 ## 5. Version control
 
